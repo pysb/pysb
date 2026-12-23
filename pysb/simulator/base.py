@@ -13,7 +13,6 @@ from pysb.export.json import JsonExporter
 from pysb.importers.json import model_from_json
 from pysb import __version__ as PYSB_VERSION
 from datetime import datetime
-import dateutil.parser
 import copy
 from warnings import warn
 from pysb.pattern import SpeciesPatternMatcher
@@ -1317,7 +1316,7 @@ class SimulationResult(object):
                     'simulations_per_param_set']
             )
             simres.pysb_version = dset.attrs['pysb_version']
-            simres.timestamp = dateutil.parser.parse(
+            simres.timestamp = datetime.fromisoformat(
                 dset.attrs['timestamp'])
             simres.simulator_class = pickle.loads(
                 dset.attrs['simulator_class'])
