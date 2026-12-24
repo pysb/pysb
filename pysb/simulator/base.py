@@ -418,7 +418,7 @@ class Simulator(object):
                     return self._run_params
                 else:
                     param_values_dict.update(dict(zip(
-                        self.model.parameters.keys(), self._run_params
+                        self.model.parameters.keys(), self._run_params.T
                     )))
             else:
                 param_values_dict.update(self._run_params)

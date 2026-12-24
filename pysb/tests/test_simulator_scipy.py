@@ -2,7 +2,8 @@ from pysb.testing import *
 import sys
 import copy
 import numpy as np
-from pysb import Monomer, Parameter, Initial, Observable, Rule, Expression, time
+from pysb import Monomer, Parameter, Initial, Observable, Rule, Expression, \
+    Tag, time
 from pysb.simulator import ScipyOdeSimulator, InconsistentParameterError
 from pysb.simulator.scipyode import CythonRhsBuilder
 from pysb.examples import robertson, earm_1_0, tyson_oscillator, localfunc
@@ -532,3 +533,58 @@ def test_multiprocessing_lambdify():
 def test_lambdify_localfunc():
     model = localfunc.model
     ScipyOdeSimulator(model, tspan=range(100), compiler='python').run()
+
+
+@with_model
+def test_param_values_derived_parameters():
+    """Ensure param_values rows are simulations with derived parameters."""
+    Monomer('A')
+    Monomer('B')
+    Parameter('k', 0.5)
+    Parameter('A_0', 10)
+    Observable('A_tot', A())
+    Tag('x')
+    # The local function makes BioNetGen add a derived parameter
+    Expression('rate', 2 * A_tot(x))
+    Rule('make_B', A() @ x >> A() @ x + B(), rate)
+    Rule('lose_A', A() >> None, k)
+    Initial(A(), A_0)
+
+    tspan = np.linspace(0, 1, 5)
+    sim = ScipyOdeSimulator(model, tspan=tspan, compiler='python')
+    assert len(model._derived_parameters) > 0
+    n_params = len(model.parameters)
+
+    def check_result(simres, param_values, initials=None):
+        # Keep one entry per simulation, also for a single simulation
+        simres.squeeze = False
+        assert np.allclose(simres.param_values[:, :n_params], param_values)
+        for n, (k_val, A_0_val) in enumerate(param_values):
+            if initials is not None:
+                A_0_val = initials[n]
+            # A is only consumed by lose_A, so A(t) = A_0 * exp(-k * t)
+            assert np.allclose(simres.observables[n]['A_tot'],
+                               A_0_val * np.exp(-k_val * tspan), rtol=1e-4)
+
+    # Array passed to run(): one row per simulation
+    param_values = [[0.1, 20], [0.2, 30]]
+    check_result(sim.run(param_values=param_values), param_values)
+    check_result(sim.run(param_values=np.array(param_values)), param_values)
+    check_result(sim.run(param_values=param_values[:1]), param_values[:1])
+    # More simulations than model parameters
+    param_values_3 = param_values + [[0.3, 40]]
+    check_result(sim.run(param_values=param_values_3), param_values_3)
+
+    # Same values as a dictionary, and as an array set on the simulator
+    check_result(sim.run(param_values={'k': [0.1, 0.2], 'A_0': [20, 30]}),
+                 param_values)
+    sim.param_values = param_values
+    check_result(sim.run(), param_values)
+    sim.param_values = None
+
+    # A single parameter set is repeated for several initials
+    initials = [5, 6, 7]
+    check_result(sim.run(initials={A(): initials}),
+                 [[0.5, 10]] * 3, initials)
+    check_result(sim.run(initials={A(): initials}, param_values=[0.1, 20]),
+                 [[0.1, 20]] * 3, initials)
