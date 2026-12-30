@@ -114,6 +114,27 @@ class TestScipySimulatorSingle(TestScipySimulatorBase):
                                self.mon('B')(b=None): 0})
         assert np.allclose(simres.observables['AB_complex'][0], 100)
 
+    def test_y0_unknown_species_in_run(self):
+        unknown = self.mon('A')(a=1) % self.mon('A')(a=1)
+        with assert_raises(ValueError) as ctx:
+            self.sim.run(initials={unknown: 7})
+        assert str(unknown) in str(ctx.exception)
+
+    def test_y0_unknown_species_in_constructor(self):
+        unknown = self.mon('A')(a=1) % self.mon('A')(a=1)
+        sim = ScipyOdeSimulator(self.model, tspan=self.time,
+                               initials={unknown: 7})
+        with assert_raises(ValueError) as ctx:
+            sim.run()
+        assert str(unknown) in str(ctx.exception)
+
+    def test_y0_unknown_species_in_setter(self):
+        unknown = self.mon('A')(a=1) % self.mon('A')(a=1)
+        self.sim.initials = {unknown: 7}
+        with assert_raises(ValueError) as ctx:
+            self.sim.initials
+        assert str(unknown) in str(ctx.exception)
+
     def test_y0_as_dataframe(self):
         initials_dict = {self.mon('A')(a=None): [0],
                          self.mon('B')(b=1) % self.mon('A')(a=1): [100],
