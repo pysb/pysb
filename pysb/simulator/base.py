@@ -301,6 +301,9 @@ class Simulator(object):
 
         for species, vals in self.initials_dict.items():
             species_index = self._model.get_species_index(species)
+            if species_index is None:
+                raise ValueError('Initial species {} is not in the model '
+                                 'species list'.format(species))
             y0[:, species_index] = vals
 
         return y0
